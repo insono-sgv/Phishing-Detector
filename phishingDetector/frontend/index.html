@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <link rel="icon" type="image/png" href="/static/fishhook.png">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Phishing Email Detector</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f7f7f7;
+      margin: 0;
+      display: flex;
+      height: 100vh;
+      justify-content: flex-start;
+    }
+
+    .main-content {
+      display: flex;
+      width: 100%;
+      align-items: center;
+    }
+
+    /* LEFT PANEL: Detector */
+    .detector {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 50px;
+      box-sizing: border-box;
+    }
+
+    h1 { color: #333; }
+
+    textarea {
+      width: 95%;
+      max-width: 700px;
+      height: 300px;
+      padding: 10px;
+      font-size: 16px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      resize: vertical;
+      transition: border-color 0.2s;
+    }
+
+    textarea.dragover { border-color: #007BFF; }
+
+    button {
+      margin-top: 20px;
+      padding: 12px 25px;
+      font-size: 16px;
+      border-radius: 8px;
+      border: none;
+      background-color: #007BFF;
+      color: white;
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+
+    button:hover { background-color: #0056b3; }
+
+    .result {
+      margin-top: 20px;
+      font-size: 18px;
+      font-weight: bold;
+      padding: 15px 20px;
+      border-radius: 8px;
+      width: 95%;
+      max-width: 700px;
+      text-align: center;
+    }
+
+    .safe {
+      background-color: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+
+    .phishing {
+      background-color: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+
+    .probability {
+      margin-top: 5px;
+      font-size: 14px;
+      color: #555;
+    }
+
+    /* How to Use Section */
+    .how-to-use {
+      margin-top: 30px;
+      width: 95%;
+      max-width: 700px;
+      text-align: left;
+      background: #f1f1f1;
+      padding: 15px;
+      border-radius: 8px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* RIGHT PANEL: History */
+    .history-panel {
+      width: 380px;
+      background: white;
+      border-left: 1px solid #ccc;
+      overflow-y: auto;
+      padding: 20px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      align-items: stretch;
+      height: 100vh;
+      box-sizing: border-box;
+    }
+
+    .history-filters {
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .history-item {
+      border-radius: 6px;
+      padding: 8px;
+      margin-bottom: 6px;
+      font-size: 14px;
+      line-height: 1.3;
+      word-wrap: break-word;
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    }
+
+    .history-safe {
+      background-color: #7edb7a;
+      color: #155724;
+      border: 1px solid #28a745;
+    }
+
+    .history-phishing {
+      background-color: #f39c9c;
+      color: #721c24;
+      border: 1px solid #dc3545;
+    }
+
+    .history-item .timestamp {
+      font-size: 12px;
+      margin-top: 3px;
+    }
+
+    mark {
+      background-color: yellow;
+      font-weight: bold;
+      color: inherit;
+    }
+
+    /* LOGIN MODALS */
+    .modal {
+      display: none;
+      position: fixed;
+      top:0;
+      left:0;
+      width:100%;
+      height:100%;
+      background: rgba(0,0,0,0.5);
+      justify-content: center;
+      align-items: center;
+    }
+
+    .modal-content {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      width: 300px;
+      position: relative;
+    }
+
+    .modal-content span.close {
+      position: absolute;
+      top:5px;
+      right:10px;
+      cursor:pointer;
+      font-weight:bold;
+    }
+
+    .modal-content input {
+      width: 100%;
+      margin-bottom: 10px;
+      padding: 8px;
+      font-size: 14px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+    }
+  </style>
+</head>
+<body>
+
+<div class="main-content">
+  <!-- LEFT: Detector -->
+  <div class="detector">
+    <h1>Phishing Email Detector</h1>
+    <textarea id="emailText" placeholder="Paste your email or drop a .eml file here"></textarea>
+    <button onclick="checkEmail()">Check Email</button>
+    <div id="result" class="result" style="display: none;"></div>
+    <div id="prob" class="probability"></div>
+
+    <div style="margin-top:20px;">
+      <button id="loginBtn" onclick="showLogin()">Login</button>
+      <button id="logoutBtn" onclick="logoutUser()" style="display:none;">Logout</button>
+    </div>
+
+    <!-- How to Use Section -->
+    <div class="how-to-use">
+      <h3>How to Use</h3>
+      <ol>
+        <li>Paste your email content into the textarea above, or drag-and-drop a <code>.eml</code> file directly.</li>
+        <li>Click <strong>Check Email</strong> to scan for phishing indicators.</li>
+        <li>Your scan history will appear in the panel on the right.</li>
+        <li>Use the filters to view specific results by status (Safe/Phishing) or risk level (High/Medium/Low).</li>
+        <li>Risk words will be highlighted in flagged emails.</li>
+        <li>Register or login to save your scans and access your personal history.</li>
+      </ol>
+      <p><em>Tip:</em> Always verify links and attachments even if the scan shows SAFE.</p>
+    </div>
+  </div>
+
+  <!-- RIGHT: History -->
+  <div class="history-panel">
+    <h3 id="historyTitle">Scan History</h3>
+    <div class="history-filters">
+      <div class="filter-group">
+        <label for="statusFilter">Status:</label>
+        <select id="statusFilter" onchange="loadHistory()">
+          <option value="all">All</option>
+          <option value="SAFE">Safe</option>
+          <option value="PHISHING">Phishing</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label for="riskFilter">Risk Level:</label>
+        <select id="riskFilter" onchange="loadHistory()">
+          <option value="all">All</option>
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="historyList"></div>
+  </div>
+</div>
+
+<!-- LOGIN MODAL -->
+<div id="loginModal" class="modal">
+  <div class="modal-content">
+    <span class="close" onclick="closeLogin()">✖</span>
+    <h3 style="text-align:center;">Login</h3>
+    <div style="display:flex; flex-direction:column; align-items:center; gap:10px;">
+      <input id="username" placeholder="Username"/>
+      <input id="password" type="password" placeholder="Password"/>
+      <button onclick="loginUser()" style="width:100%;">Login</button>
+      <div style="text-align:center; margin-top:5px; font-size:14px;">
+        <span>or</span>
+        <a href="#" onclick="showRegister()">Register</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- REGISTER MODAL -->
+<div id="registerModal" class="modal">
+  <div class="modal-content">
+    <span class="close" onclick="closeRegister()">✖</span>
+    <h3 style="text-align:center;">Register</h3>
+    <div style="display:flex; flex-direction:column; align-items:center; gap:10px;">
+      <input id="regUsername" placeholder="Username"/>
+      <input id="regPassword" type="password" placeholder="Password"/>
+      <button onclick="registerUser()" style="width:100%;">Register</button>
+      <div style="text-align:center; margin-top:5px; font-size:14px;">
+        <span>or</span>
+        <a href="#" onclick="showLogin()">Login</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const riskWords = [
+  "urgent","verify","account","immediately","password","suspend","login",
+  "security","bank","click","confirm","update","risk","failure","alert","alerts",
+  "unauthorized","action","sensitive","personal","attention","access",
+  "credentials","identity","invoice","payment","wire","transfer","credit",
+  "debit","accounting","administrator","notice","locked","billing","statement",
+  "expired","deadline","important","safeguard","fraud","notification","recovery",
+  "reset","authentication","unusual","illegal","compromised","danger","warning",
+  "claim","unverified","blocked","malware","virus","hacked","breach","threat",
+  "scam","passwords","datasecurity","emergency","verification"
+];
+
+const urlRegex = /(https?:\/\/[^\s]+)/gi;
+
+function highlightRiskWords(text, isPhishing) {
+  if(!isPhishing) return text;
+  text = text.replace(urlRegex, '<mark>$1</mark>');
+  const regex = new RegExp(`\\b(${riskWords.join('|')})\\b`, 'gi');
+  return text.replace(regex, '<mark>$1</mark>');
+}
+
+let currentUser = null;
+
+// Email check
+async function checkEmail() {
+  const text = document.getElementById("emailText").value.trim();
+  if (!text) return alert("Please enter email text.");
+  const resultDiv = document.getElementById("result");
+  const probDiv = document.getElementById("prob");
+  resultDiv.style.display = "block";
+  probDiv.innerText = "";
+
+  try {
+    const response = await fetch("/detect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email_text: text })
+    });
+    const data = await response.json();
+    let isPhishing = false;
+
+    if (data.label === "SAFE") {
+      resultDiv.className = "result safe";
+      resultDiv.innerText = "SAFE ✅";
+    } else if (data.label === "UNKNOWN" && data.warning) {
+      resultDiv.className = "result phishing";
+      resultDiv.innerText = "⚠️ Warning";
+      probDiv.innerText = data.warning;
+      return;
+    } else {
+      resultDiv.className = "result phishing";
+      resultDiv.innerText = "PHISHING ⚠️";
+      isPhishing = true;
+    }
+
+    probDiv.innerText = "Probability: " + (data.probability * 100).toFixed(2) + "%";
+    loadHistory();
+  } catch (err) { alert("Error checking email: " + err); }
+}
+
+// Load history
+async function loadHistory() {
+  try {
+    const res = await fetch("/history");
+    let history = await res.json();
+    document.getElementById("historyTitle").innerText = currentUser ? currentUser + "'s Scan History" : "Guest's Scan History";
+
+    const statusFilter = document.getElementById("statusFilter").value;
+    const riskFilter = document.getElementById("riskFilter").value;
+
+    if (statusFilter !== "all") history = history.filter(item => item.label === statusFilter);
+    history = history.filter(item => {
+      const prob = item.probability;
+      let level = prob >= 0.7 ? "high" : prob >= 0.4 ? "medium" : "low";
+      return riskFilter === "all" ? true : level === riskFilter;
+    });
+
+    const container = document.getElementById("historyList");
+    container.innerHTML = "";
+    if(history.length === 0){ container.innerHTML = "<p>No history yet.</p>"; return; }
+
+    history.forEach(item => {
+      const div = document.createElement("div");
+      let cls = "history-item " + (item.label==="SAFE"?"history-safe":"history-phishing");
+      div.className = cls;
+      div.innerHTML = `
+        <div style="display:flex; justify-content:space-between; font-weight:bold;">
+          <span>${item.label}</span>
+          <span>${(item.probability*100).toFixed(1)}%</span>
+        </div>
+        <div>${highlightRiskWords(item.email_text, item.label==="PHISHING")}</div>
+        <div class="timestamp">${new Date(item.created_at).toLocaleString()}</div>
+      `;
+      container.appendChild(div);
+    });
+  } catch(err) { console.error("Error loading history:", err); }
+}
+
+// Login/Register
+function showLogin(){ document.getElementById("loginModal").style.display="flex"; document.getElementById("registerModal").style.display="none"; }
+function closeLogin(){ document.getElementById("loginModal").style.display="none"; }
+function showRegister(){ document.getElementById("registerModal").style.display="flex"; document.getElementById("loginModal").style.display="none"; }
+function closeRegister(){ document.getElementById("registerModal").style.display="none"; }
+
+async function loginUser(){
+  const username=document.getElementById("username").value.trim();
+  const password=document.getElementById("password").value.trim();
+  if(!username||!password) return alert("Enter username and password.");
+  try{
+    const res=await fetch("/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password})});
+    const data=await res.json();
+    if(res.ok){ 
+      currentUser=username;
+      document.getElementById("loginBtn").style.display="none";
+      document.getElementById("logoutBtn").style.display="inline-block";
+      closeLogin();
+      loadHistory();
+    } else alert(data.detail||"Login failed");
+  } catch(err){ alert("Error: "+err);}
+}
+
+async function logoutUser(){
+  await fetch("/logout",{method:"POST"});
+  currentUser=null;
+  document.getElementById("loginBtn").style.display="inline-block";
+  document.getElementById("logoutBtn").style.display="none";
+  loadHistory();
+}
+
+async function registerUser(){
+  const username=document.getElementById("regUsername").value.trim();
+  const password=document.getElementById("regPassword").value.trim();
+  if(!username||!password) return alert("Enter username and password.");
+  try{
+    const res=await fetch("/register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password})});
+    const data=await res.json();
+    if(res.ok){ alert(data.message); closeRegister(); showLogin(); }
+    else alert(data.detail||"Registration failed");
+  } catch(err){ alert("Error: "+err);}
+}
+
+// .EML Drag into textarea
+const textarea = document.getElementById("emailText");
+textarea.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  textarea.classList.add('dragover');
+});
+textarea.addEventListener('dragleave', () => textarea.classList.remove('dragover'));
+textarea.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  textarea.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (!file || !file.name.endsWith('.eml')) return;
+  const formData = new FormData();
+  formData.append("eml_file", file);
+  try {
+    const res = await fetch("/parse-eml", { method: "POST", body: formData });
+    if(!res.ok) throw new Error("Failed to parse .eml");
+    const data = await res.json();
+    textarea.value = data.body || "";
+  } catch(err) {
+    console.error(err);
+    alert("Error parsing .eml file: " + err.message);
+  }
+});
+
+// Initial load
+loadHistory();
+</script>
+</body>
+</html>
